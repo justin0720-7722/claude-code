@@ -40,6 +40,7 @@ Private mPK As String          ' 主索引欄位
 Private mPKCap As String       ' 主索引欄位標題
 Private mPKType As Integer     ' 主索引欄位型別
 Private mCode As String        ' 產生中的程式碼
+Private mStep As String        ' 目前進行到哪一步（出錯時顯示）
 
 '==================================================================
 '  主程式：游標放在這裡按 F5
@@ -109,7 +110,8 @@ Public Sub BuildUI()
 
 EH:
     DoCmd.Hourglass False
-    MsgBox "建立表單時發生錯誤：" & vbCrLf & Err.Number & " - " & Err.Description, vbCritical, "HW4 表單產生器"
+    MsgBox "建立表單時發生錯誤：" & vbCrLf & Err.Number & " - " & Err.Description & vbCrLf & vbCrLf & _
+           "出錯步驟：" & mStep, vbCritical, "HW4 表單產生器"
 End Sub
 
 '==================================================================
@@ -120,10 +122,14 @@ Private Sub BuildForm(ByVal kind As Integer)
     Dim tdf As DAO.TableDef, cols As Collection
 
     Set tdf = CurrentDb.TableDefs(mTable)
+    mStep = KindName(kind) & "：建立表單"
     Set frm = CreateForm()
     tmp = frm.Name
+    mStep = KindName(kind) & "：加入表單首/尾"
     EnsureHdrFtr frm
+    Set frm = Forms(tmp)          ' 重新取得表單物件（避免參照失效）
 
+    mStep = KindName(kind) & "：設定表單屬性"
     ' ---- 表單基本屬性 ----
     frm.RecordSource = mTable
     frm.Caption = mTitle & "｜" & KindName(kind)
@@ -160,6 +166,7 @@ Private Sub BuildForm(ByVal kind As Integer)
     End Select
 
     ' ---- 版面 ----
+    mStep = KindName(kind) & "：排版欄位與控制項"
     If kind = ukList Then
         Set cols = ListColumns(tdf, fw)
         frm.Width = fw
@@ -177,9 +184,11 @@ Private Sub BuildForm(ByVal kind As Integer)
     End If
     frm.Section(acDetail).Height = dh
     frm.Section(acDetail).BackColor = RGB(255, 255, 255)
+    mStep = KindName(kind) & "：建立表單尾"
     MakeFooter frm, kind, fw
 
     ' ---- 事件 ----
+    mStep = KindName(kind) & "：設定事件"
     SetProp frm, "OnLoad", "[Event Procedure]"
     SetProp frm, "OnCurrent", "[Event Procedure]"
     SetProp frm, "AfterInsert", "[Event Procedure]"
@@ -190,7 +199,9 @@ Private Sub BuildForm(ByVal kind As Integer)
         SetProp frm, "OnActivate", "[Event Procedure]"
     End If
 
+    mStep = KindName(kind) & "：寫入程式碼"
     WriteModule frm, FormCode(kind, tdf)
+    mStep = KindName(kind) & "：儲存並命名"
     DoCmd.Close acForm, tmp, acSaveYes
     DoCmd.Rename FormNameOf(kind), acForm, tmp
 End Sub
@@ -202,9 +213,12 @@ Private Sub BuildMenu()
     Dim frm As Form, tmp As String, fw As Long, i As Long, x As Long, y As Long
     Dim caps As Variant, descs As Variant, l As Control
 
+    mStep = "主選單：建立表單"
     Set frm = CreateForm()
     tmp = frm.Name
     EnsureHdrFtr frm
+    Set frm = Forms(tmp)
+    mStep = "主選單：排版"
     fw = T(17)
     frm.Width = fw
     frm.Caption = mTitle & "｜主選單"
@@ -237,7 +251,9 @@ Private Sub BuildMenu()
 
     SetProp frm, "OnLoad", "[Event Procedure]"
     SetProp frm, "OnActivate", "[Event Procedure]"
+    mStep = "主選單：寫入程式碼"
     WriteModule frm, MenuCode()
+    mStep = "主選單：儲存並命名"
     DoCmd.Close acForm, tmp, acSaveYes
     DoCmd.Rename FORM_MENU, acForm, tmp
 End Sub
